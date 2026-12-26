@@ -508,4 +508,63 @@ mod tests {
             Err(Error::BadDeviceId(0))
         );
     }
+
+    #[test]
+    fn u40_encoding_round_trips() {
+        for value in [0u64, 1, 0x12_3456_789A, TIMESTAMP_MASK] {
+            assert_eq!(bytes_to_u40(u40_to_bytes(value)), value);
+        }
+    }
+
+    #[test]
+    fn send_frame_immediate_returns_tx_timestamp() {
+        let tx_timestamp = 0x00_00AB_CDEFu64;
+        let mut response = Vec::from([0x80u8, 0x00, 0x00, 0x00]);
+        response.extend_from_slice(&u40_to_bytes(tx_timestamp));
+        let mut radio = Dw1000::new(MockSpi::new(&response), MockDelay);
+        let tx_time = radio.send_frame(&[0x11, 0x22, 0x33], None).unwrap();
+        assert_eq!(tx_time, tx_timestamp);
+        let written = radio.spi.written;
+        assert_eq!(written[0], 0x09); // TX_BUFFER
+        assert_eq!(&written[1..4], &[0x11, 0x22, 0x33]);
+    }
+
+    #[test]
+    fn send_frame_delayed_writes_dx_time_before_start() {
+        let tx_timestamp = 0x00_0012_3456u64;
+        let mut response = Vec::from([0x80u8, 0x00, 0x00, 0x00]);
+        response.extend_from_slice(&u40_to_bytes(tx_timestamp));
+        let mut radio = Dw1000::new(MockSpi::new(&response), MockDelay);
+        let scheduled = 0x00_0001_2340u64;
+        let tx_time = radio.send_frame(&[0x42], Some(scheduled)).unwrap();
+        assert_eq!(tx_time, tx_timestamp);
+        let written = radio.spi.written;
+        assert!(written
+            .windows(6)
+            .any(|window| window == [0x0A, 0x40, 0x23, 0x01, 0x00, 0x00]));
+    }
+
+    #[test]
+    fn receive_frame_strips_fcs_and_returns_rx_timestamp() {
+        let rx_timestamp = 0x00_00FE_DCBAu64;
+        let raw_len = 12u32; // 10-byte MAC frame plus 2-byte FCS
+        let mut response = Vec::from([0x00u8, 0x40, 0x00, 0x00]); // RXFCG
+        response.extend_from_slice(&raw_len.to_le_bytes());
+        response.extend_from_slice(&[
+            0x41, 0x98, 0x01, 0x0D, 0xF0, 0x02, 0x00, 0x01, 0x00, 0x10, 0xAA, 0xBB,
+        ]);
+        response.extend_from_slice(&u40_to_bytes(rx_timestamp));
+        let mut radio = Dw1000::new(MockSpi::new(&response), MockDelay);
+        let mut buffer = [0u8; 32];
+        let received = radio.receive_frame(&mut buffer).unwrap();
+        assert_eq!(received, Some((10, rx_timestamp)));
+        assert_eq!(&buffer[..10], &[0x41, 0x98, 0x01, 0x0D, 0xF0, 0x02, 0x00, 0x01, 0x00, 0x10]);
+    }
+
+    #[test]
+    fn receive_frame_returns_none_without_rx_good() {
+        let mut radio = Dw1000::new(MockSpi::new(&[0, 0, 0, 0]), MockDelay);
+        let mut buffer = [0u8; 32];
+        assert_eq!(radio.receive_frame(&mut buffer), Ok(None));
+    }
 }

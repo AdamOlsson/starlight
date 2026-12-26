@@ -31,6 +31,7 @@ Host checks (after the image is available):
 ```sh
 cargo test
 cargo run -p sim -- --distance-mm 2500 --sequences 5
+./scripts/verify.sh   # host tests + simulator + both firmware builds
 ```
 
 Firmware build (after `. /usr/local/bin/export-esp.sh`):
