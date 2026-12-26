@@ -19,7 +19,11 @@ The recipe installs the Rust and esp-rs toolchains, installs `espflash`, and
 vendors workspace dependencies into the image. The build resolves a
 `Cargo.lock` inside `/opt/starlight-src/Cargo.lock` in the image. It currently
 pins Rust `1.88.0` and esp-rs toolchain `v1.88.0.0`; if the espup release tag
-or installer CLI differs, adjust the Dockerfile ARGs and rebuild.
+or installer CLI differs, adjust the Dockerfile ARGs and rebuild. `espup` and
+`espflash` installer versions are not pinned yet; pin them after the first
+successful build. Holosmith's image tag covers only `docker/Dockerfile` bytes
+and the base tag, so touch `docker/Dockerfile` in the same commit as any
+`Cargo.lock`/dependency change to force a rebuild.
 
 **Next steps**:
 
@@ -30,9 +34,9 @@ or installer CLI differs, adjust the Dockerfile ARGs and rebuild.
    different location.
 3. Run `cargo test` offline to verify `ranging`, `dw1000`, and `sim`.
 4. Pin the exact resolved versions of `esp-hal`, `esp-rtos`,
-   `embassy-executor`, `embassy-time`, `esp-println`, and `espflash` in the
-   manifests/recipe if the current requirements resolved to unexpected
-   versions, then commit `Cargo.lock`.
+   `embassy-executor`, `embassy-time`, `esp-println`, `espup`, and `espflash`
+   in the manifests/recipe, then commit `Cargo.lock` and touch
+   `docker/Dockerfile` in the same commit.
 5. Verify `cargo +esp build -p firmware --release --target xtensa-esp32-none-elf`
    for both `--features device-mobile-node` and
    `--features device-base-station`.
