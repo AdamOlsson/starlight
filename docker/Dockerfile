@@ -4,6 +4,9 @@
 ARG HOLOSMITH_BASE_IMAGE
 FROM ${HOLOSMITH_BASE_IMAGE}
 
+# The base image ends as USER node; package/toolchain installs need root.
+USER root
+
 ARG RUST_VERSION=1.88.0
 ARG ESP_TOOLCHAIN_VERSION=v1.88.0.0
 
@@ -61,3 +64,6 @@ RUN cargo vendor --versioned-dirs /usr/local/cargo-vendor > /tmp/vendor-config.t
     && chmod -R a+rX /usr/local/cargo-vendor /opt/starlight-src
 
 ENV CARGO_NET_OFFLINE=true
+
+# Restore the base image's non-root default; sessions still pass --user.
+USER node
