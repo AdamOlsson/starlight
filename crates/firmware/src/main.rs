@@ -13,6 +13,7 @@ use esp_hal::main;
 use ranging::frame::Frame;
 use ranging::protocol::{Action, Initiator, ProtocolConfig, Responder};
 use ranging::timestamp::wrapping_diff;
+use ranging::twr::RangeMeasurement;
 
 #[cfg(all(feature = "device-base-station", feature = "device-mobile-node"))]
 compile_error!("enable only one of device-base-station or device-mobile-node");
@@ -43,6 +44,7 @@ const FRAME_BUFFER_SIZE: usize = 64;
 const RX_POLL_INTERVAL_US: u32 = 100;
 const STAGE_TIMEOUT_UNITS: u64 = 63_897_600 * 5; // ~5 ms
 const EXCHANGE_PERIOD_MS: u64 = 100;
+const MAX_RETRIES: u8 = 2;
 
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
@@ -186,6 +188,78 @@ where
 }
 
 #[cfg(feature = "device-mobile-node")]
+fn attempt_mobile_exchange<SPI, DELAY>(
+    radio: &mut Dw1000<SPI, DELAY>,
+    initiator: &mut Initiator,
+    sequence: u8,
+) -> Result<RangeMeasurement, &'static str>
+where
+    SPI: SpiDevice,
+    DELAY: DelayNs,
+{
+    if !initiator.is_idle() {
+        let _ = initiator.on_timeout();
+    }
+    let poll = match initiator.start(sequence) {
+        Ok(Action::Send { frame, .. }) => frame,
+        _ => return Err("poll_start"),
+    };
+    let poll_tx = match transmit(radio, &poll, None) {
+        Ok(tx_time) => tx_time,
+        Err(_) => {
+            let _ = initiator.on_timeout();
+            return Err("poll_tx");
+        }
+    };
+    if initiator.on_tx_complete(poll_tx).is_err() {
+        let _ = initiator.on_timeout();
+        return Err("poll_tx_complete");
+    }
+
+    let (response_frame, response_rx) = match wait_for_frame(radio) {
+        Ok(Some(response)) => response,
+        _ => {
+            let _ = initiator.on_timeout();
+            return Err("response_timeout");
+        }
+    };
+    let (final_frame, final_at) =
+        match initiator.on_frame(&response_frame, response_rx) {
+            Ok(Action::Send { frame, at }) => (frame, at),
+            _ => {
+                let _ = initiator.on_timeout();
+                return Err("bad_response");
+            }
+        };
+    let final_tx = match transmit(radio, &final_frame, final_at) {
+        Ok(tx_time) => tx_time,
+        Err(_) => {
+            let _ = initiator.on_timeout();
+            return Err("final_tx");
+        }
+    };
+    if initiator.on_tx_complete(final_tx).is_err() {
+        let _ = initiator.on_timeout();
+        return Err("final_tx_complete");
+    }
+
+    let (report_frame, report_rx) = match wait_for_frame(radio) {
+        Ok(Some(report)) => report,
+        _ => {
+            let _ = initiator.on_timeout();
+            return Err("report_timeout");
+        }
+    };
+    match initiator.on_frame(&report_frame, report_rx) {
+        Ok(Action::Measurement(measurement)) => Ok(measurement),
+        _ => {
+            let _ = initiator.on_timeout();
+            Err("range_error")
+        }
+    }
+}
+
+#[cfg(feature = "device-mobile-node")]
 async fn run_mobile<SPI, DELAY>(
     radio: &mut Dw1000<SPI, DELAY>,
     config: ProtocolConfig,
@@ -196,85 +270,13 @@ where
 {
     let mut initiator = Initiator::new(config);
     let mut sequence = 0u8;
+    let mut retries = 0u8;
 
     loop {
         sequence = sequence.wrapping_add(1);
-        let poll = match initiator.start(sequence) {
-            Ok(Action::Send { frame, .. }) => frame,
-            _ => {
-                let _ = initiator.on_timeout();
-                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                continue;
-            }
-        };
-        let poll_tx = match transmit(radio, &poll, None) {
-            Ok(tx_time) => tx_time,
-            Err(_) => {
-                let _ = initiator.on_timeout();
-                esp_println::println!(
-                    "device={DEVICE_NAME} seq={sequence} status=tx_error stage=poll"
-                );
-                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                continue;
-            }
-        };
-        if initiator.on_tx_complete(poll_tx).is_err() {
-            Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-            continue;
-        }
-
-        let response = match wait_for_frame(radio) {
-            Ok(Some(response)) => response,
-            _ => {
-                let _ = initiator.on_timeout();
-                esp_println::println!(
-                    "device={DEVICE_NAME} seq={sequence} status=timeout stage=response"
-                );
-                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                continue;
-            }
-        };
-        let (final_frame, final_at) =
-            match initiator.on_frame(&response.0, response.1) {
-                Ok(Action::Send { frame, at }) => (frame, at),
-                _ => {
-                    let _ = initiator.on_timeout();
-                    esp_println::println!(
-                        "device={DEVICE_NAME} seq={sequence} status=bad_response"
-                    );
-                    Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                    continue;
-                }
-            };
-        let final_tx = match transmit(radio, &final_frame, final_at) {
-            Ok(tx_time) => tx_time,
-            Err(_) => {
-                let _ = initiator.on_timeout();
-                esp_println::println!(
-                    "device={DEVICE_NAME} seq={sequence} status=tx_error stage=final"
-                );
-                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                continue;
-            }
-        };
-        if initiator.on_tx_complete(final_tx).is_err() {
-            Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-            continue;
-        }
-
-        let report = match wait_for_frame(radio) {
-            Ok(Some(report)) => report,
-            _ => {
-                let _ = initiator.on_timeout();
-                esp_println::println!(
-                    "device={DEVICE_NAME} seq={sequence} status=timeout stage=report"
-                );
-                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
-                continue;
-            }
-        };
-        match initiator.on_frame(&report.0, report.1) {
-            Ok(Action::Measurement(measurement)) => {
+        match attempt_mobile_exchange(radio, &mut initiator, sequence) {
+            Ok(measurement) => {
+                retries = 0;
                 esp_println::println!(
                     "device={DEVICE_NAME} seq={sequence} status=ok raw_tof_units={} corrected_tof_units={} raw_mm={} corrected_mm={}",
                     measurement.raw_tof_units,
@@ -282,15 +284,23 @@ where
                     measurement.raw_distance_mm,
                     measurement.corrected_distance_mm
                 );
+                Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
             }
-            _ => {
-                let _ = initiator.on_timeout();
-                esp_println::println!(
-                    "device={DEVICE_NAME} seq={sequence} status=range_error"
-                );
+            Err(stage) => {
+                if retries < MAX_RETRIES {
+                    retries += 1;
+                    esp_println::println!(
+                        "device={DEVICE_NAME} seq={sequence} status=retry stage={stage} attempt={retries}"
+                    );
+                } else {
+                    retries = 0;
+                    esp_println::println!(
+                        "device={DEVICE_NAME} seq={sequence} status=failed stage={stage}"
+                    );
+                    Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
+                }
             }
         }
-        Timer::after(Duration::from_millis(EXCHANGE_PERIOD_MS)).await;
     }
 }
 
