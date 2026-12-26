@@ -1,0 +1,52 @@
+ARG HOLOSMITH_BASE_IMAGE
+FROM ${HOLOSMITH_BASE_IMAGE}
+
+ARG RUST_VERSION=1.88.0
+ARG ESP_TOOLCHAIN_VERSION=v1.88.0.0
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        curl \
+        git \
+        libssl-dev \
+        libudev-dev \
+        pkg-config \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo
+ENV PATH=/usr/local/cargo/bin:${PATH}
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh \
+    && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal \
+        --default-toolchain "${RUST_VERSION}" \
+    && rm /tmp/rustup-init.sh \
+    && rustc --version \
+    && cargo --version
+
+# esp-rs fork with Xtensa support; creates the `esp` toolchain.
+RUN mkdir -p /opt/esp \
+    && cargo install espup --locked \
+    && HOME=/opt/esp espup install --toolchain-version "${ESP_TOOLCHAIN_VERSION}" --targets esp32 \
+    && if [ -f /opt/esp/export-esp.sh ]; then \
+         cp /opt/esp/export-esp.sh /usr/local/bin/export-esp.sh; \
+         chmod 0755 /usr/local/bin/export-esp.sh; \
+       fi \
+    && chmod -R a+rX /opt/esp
+
+# Flashing/monitoring CLI for the host-side serial workflow.
+RUN cargo install espflash --locked
+
+# Resolve and vendor the workspace's Cargo dependencies inside the image.
+COPY . /opt/starlight-src
+WORKDIR /opt/starlight-src
+RUN cargo vendor --versioned-dirs /usr/local/cargo-vendor > /tmp/vendor-config.toml \
+    && cat /tmp/vendor-config.toml > /usr/local/cargo/config.toml \
+    && rm /tmp/vendor-config.toml \
+    && chmod -R a+rwX /usr/local/cargo /usr/local/rustup \
+    && chmod -R a+rX /usr/local/cargo-vendor /opt/starlight-src
+
+ENV CARGO_NET_OFFLINE=true

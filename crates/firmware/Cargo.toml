@@ -1,0 +1,26 @@
+[package]
+name = "firmware"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "starlight-firmware"
+path = "src/main.rs"
+
+[features]
+default = []
+device-base-station = []
+device-mobile-node = []
+
+[dependencies]
+ranging = { path = "../ranging" }
+dw1000 = { path = "../dw1000" }
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+esp-hal = { version = "*", features = ["esp32"] }
+esp-rtos = { version = "*", features = ["esp32", "embassy"] }
+embassy-executor = "*"
+embassy-time = "*"
+esp-println = { version = "*", features = ["esp32"] }
+static_cell = "2"

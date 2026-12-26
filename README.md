@@ -1,0 +1,70 @@
+# Starlight
+
+UWB ranging and positioning for an ArduPilot drone using ESP32-WROOM +
+DW1000 boards.
+
+The current milestone is a two-board ranging prototype: one `base_station` and
+one `mobile_node` exchange IEEE 802.15.4 frames carrying an asymmetric DS-TWR
+exchange, and the `mobile_node` prints distance measurements over serial. The
+long-term TDoA solver is deferred until enough devices exist.
+
+## Layout
+
+- `crates/ranging` — pure `no_std` protocol: frames, DS-TWR math, timestamps,
+  exchange state machines.
+- `crates/dw1000` — MCU-independent DW1000 driver over `embedded-hal` SPI and
+  delay traits; tested with fake SPI.
+- `crates/sim` — host-only discrete-event two-node simulator over the pure
+  crates.
+- `crates/firmware` — ESP32 firmware using esp-hal, Embassy, and esp-rtos.
+- `docker/Dockerfile` — Holosmith image recipe with Rust, the esp-rs Xtensa
+  toolchain, espflash, and vendored Cargo dependencies.
+
+## Build and test
+
+The session container has no Rust toolchain or Cargo registry access. Tools
+live in the image recipe and become available after the recipe is merged and a
+new session starts. See `docs/deferred-work.md` for the first-build handoff.
+
+Host checks (after the image is available):
+
+```sh
+cargo test
+cargo run -p sim -- --distance-mm 2500 --sequences 5
+```
+
+Firmware build (after `. /usr/local/bin/export-esp.sh`):
+
+```sh
+cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
+  --features device-mobile-node
+cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
+  --features device-base-station
+```
+
+Flash from a host with USB access:
+
+```sh
+espflash flash --chip esp32 --port /dev/ttyUSB0 \
+  target/xtensa-esp32-none-elf/release/starlight-firmware
+```
+
+## Serial output and calibration
+
+The `mobile_node` prints one line per successful measurement with raw and
+antenna-delay-corrected distances. The `base_station` prints exchange
+diagnostics. Both use one IEEE 802.15.4 PAN (`0xF00D`), 16-bit short
+addresses (`base_station` = `0x0001`, `mobile_node` = `0x0002`), and the radio
+profile in `crates/firmware/src/board.rs` (channel 5, 64 MHz PRF, 6.8 Mbps,
+preamble 128, PAC 8).
+
+To calibrate antenna delay, place the boards at a known distance, run with
+antenna delay `0`, compare reported corrected distance with the known
+distance, and adjust the configured antenna-delay constant until the mean
+error is minimized. Raw distance remains visible for comparison.
+
+## Documentation
+
+- `GLOSSARY.md` — canonical project terms.
+- `docs/adr/` — recorded design decisions.
+- `docs/deferred-work.md` — work blocked on missing dependencies or hardware.
