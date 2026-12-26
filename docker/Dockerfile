@@ -1,3 +1,6 @@
+# Holosmith recipe for Starlight.
+# Tag = digest(Dockerfile bytes + base tag), not the files COPY'd below:
+# touch this file in the same commit as any Cargo.lock/dependency change.
 ARG HOLOSMITH_BASE_IMAGE
 FROM ${HOLOSMITH_BASE_IMAGE}
 
@@ -28,19 +31,27 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-ini
     && cargo --version
 
 # esp-rs fork with Xtensa support; creates the `esp` toolchain.
+# Installer versions are not pinned yet (see docs/deferred-work.md); the
+# Rust/esp-rs toolchains are pinned by the ARGs above.
 RUN mkdir -p /opt/esp \
-    && cargo install espup --locked \
+    && cargo +"${RUST_VERSION}" install espup --locked \
     && HOME=/opt/esp espup install --toolchain-version "${ESP_TOOLCHAIN_VERSION}" --targets esp32 \
-    && if [ -f /opt/esp/export-esp.sh ]; then \
-         cp /opt/esp/export-esp.sh /usr/local/bin/export-esp.sh; \
+    && rustup default "${RUST_VERSION}" \
+    && if [ -f /opt/esp/export-esp.sh ] || [ -f /root/export-esp.sh ]; then \
+         src=/opt/esp/export-esp.sh; \
+         [ -f "$src" ] || src=/root/export-esp.sh; \
+         sed -e 's#${HOME}#/opt/esp#g' -e 's#\$HOME#/opt/esp#g' -e 's#/root#/opt/esp#g' \
+             "$src" > /usr/local/bin/export-esp.sh; \
          chmod 0755 /usr/local/bin/export-esp.sh; \
        fi \
-    && chmod -R a+rX /opt/esp
+    && chmod -R a+rX /opt/esp \
+    && rustup toolchain list
 
 # Flashing/monitoring CLI for the host-side serial workflow.
-RUN cargo install espflash --locked
+RUN cargo +"${RUST_VERSION}" install espflash --locked
 
 # Resolve and vendor the workspace's Cargo dependencies inside the image.
+# Keep /opt/starlight-src/Cargo.lock accessible for the next session.
 COPY . /opt/starlight-src
 WORKDIR /opt/starlight-src
 RUN cargo vendor --versioned-dirs /usr/local/cargo-vendor > /tmp/vendor-config.toml \
