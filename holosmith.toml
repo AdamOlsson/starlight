@@ -1,0 +1,4 @@
+# holosmith.toml — this project's own file, committed with it.
+# The machine's config is a different file: /var/lib/holosmith/config.toml.
+name = "Starlight"          # generated from the directory name; never read
+dockerfile = "docker/Dockerfile"
