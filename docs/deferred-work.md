@@ -4,7 +4,35 @@ Work that could not be completed in the current environment. Each entry lists
 the prerequisite and the next verification step. Remove an entry when it is
 done.
 
-## 1. DW1000 hardware bring-up
+## 1. Rebuilt image verification
+
+**Blocked by**: no Docker daemon in this session, so the updated
+`docker/Dockerfile` (pinned `espup`, sysroot vendoring for `build-std=core`)
+has not been built as an image.
+
+**Prerequisite**: merge the branch and rebuild the image on the host, then
+start a new session from it:
+
+```sh
+holosmith image build Starlight
+```
+
+**Next steps**:
+
+1. Confirm `. /usr/local/bin/export-esp.sh` works and `rustup toolchain list`
+   shows both `1.88.0` and `esp`.
+2. Confirm `cargo +esp build -p firmware ...` resolves every workspace and
+   sysroot dependency from `/usr/local/cargo-vendor` with
+   `CARGO_NET_OFFLINE=true`; fix the Dockerfile's `cargo vendor` invocation if
+   anything is missing.
+3. Run `./scripts/verify.sh` and confirm both firmware feature builds succeed
+   offline with no warnings.
+
+**Verification**: `./scripts/verify.sh` passes in the new image, and disabling
+either or both firmware device features still fails with the `compile_error!`
+in `crates/firmware/src/main.rs`.
+
+## 2. DW1000 hardware bring-up
 
 **Blocked by**: no serial/USB devices in the session container and no physical
 board access.
