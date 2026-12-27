@@ -8,7 +8,8 @@ FROM ${HOLOSMITH_BASE_IMAGE}
 USER root
 
 ARG RUST_VERSION=1.88.0
-ARG ESP_TOOLCHAIN_VERSION=v1.88.0.0
+ARG ESP_TOOLCHAIN_VERSION=1.88.0.0
+ARG ESPFLASH_VERSION=4.5.0
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -51,7 +52,7 @@ RUN mkdir -p /opt/esp \
     && rustup toolchain list
 
 # Flashing/monitoring CLI for the host-side serial workflow.
-RUN cargo +"${RUST_VERSION}" install espflash --locked
+RUN cargo +"${RUST_VERSION}" install espflash --version "${ESPFLASH_VERSION}" --locked
 
 # Resolve and vendor the workspace's Cargo dependencies inside the image.
 # Keep /opt/starlight-src/Cargo.lock accessible for the next session.
