@@ -1,0 +1,6 @@
+[target.xtensa-esp32-none-elf]
+rustflags = ["-C", "link-arg=-Tlinkall.x"]
+runner = "espflash flash --monitor"
+
+[unstable]
+build-std = ["core"]

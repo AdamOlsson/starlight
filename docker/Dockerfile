@@ -9,6 +9,7 @@ USER root
 
 ARG RUST_VERSION=1.88.0
 ARG ESP_TOOLCHAIN_VERSION=1.88.0.0
+ARG ESPUP_VERSION=0.19.0
 ARG ESPFLASH_VERSION=4.5.0
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -35,10 +36,8 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-ini
     && cargo --version
 
 # esp-rs fork with Xtensa support; creates the `esp` toolchain.
-# Installer versions are not pinned yet (see docs/deferred-work.md); the
-# Rust/esp-rs toolchains are pinned by the ARGs above.
 RUN mkdir -p /opt/esp \
-    && cargo +"${RUST_VERSION}" install espup --locked \
+    && cargo +"${RUST_VERSION}" install espup --version "${ESPUP_VERSION}" --locked \
     && HOME=/opt/esp espup install --toolchain-version "${ESP_TOOLCHAIN_VERSION}" --targets esp32 \
     && rustup default "${RUST_VERSION}" \
     && if [ -f /opt/esp/export-esp.sh ] || [ -f /root/export-esp.sh ]; then \
@@ -55,10 +54,14 @@ RUN mkdir -p /opt/esp \
 RUN cargo +"${RUST_VERSION}" install espflash --version "${ESPFLASH_VERSION}" --locked
 
 # Resolve and vendor the workspace's Cargo dependencies inside the image.
-# Keep /opt/starlight-src/Cargo.lock accessible for the next session.
+# Also vendor the Rust sysroot crates (build-std=core) so the firmware can be
+# built fully offline. Keep /opt/starlight-src/Cargo.lock accessible for the
+# next session.
 COPY . /opt/starlight-src
 WORKDIR /opt/starlight-src
-RUN cargo vendor --versioned-dirs /usr/local/cargo-vendor > /tmp/vendor-config.toml \
+RUN cargo +esp vendor --versioned-dirs /usr/local/cargo-vendor \
+        --sync /usr/local/rustup/toolchains/esp/lib/rustlib/src/rust/library/Cargo.toml \
+        > /tmp/vendor-config.toml \
     && cat /tmp/vendor-config.toml > /usr/local/cargo/config.toml \
     && rm /tmp/vendor-config.toml \
     && chmod -R a+rwX /usr/local/cargo /usr/local/rustup \

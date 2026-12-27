@@ -11,8 +11,13 @@ use embedded_hal_bus::spi::ExclusiveDevice;
 use esp_hal::delay::Delay;
 use esp_hal::main;
 use ranging::frame::Frame;
-use ranging::protocol::{Action, Initiator, ProtocolConfig, Responder};
+use ranging::protocol::{Action, ProtocolConfig};
+#[cfg(feature = "device-mobile-node")]
+use ranging::protocol::Initiator;
+#[cfg(feature = "device-base-station")]
+use ranging::protocol::Responder;
 use ranging::timestamp::wrapping_diff;
+#[cfg(feature = "device-mobile-node")]
 use ranging::twr::RangeMeasurement;
 
 #[cfg(all(feature = "device-base-station", feature = "device-mobile-node"))]
@@ -43,7 +48,9 @@ const RX_BUFFER_SIZE: usize = 64;
 const FRAME_BUFFER_SIZE: usize = 64;
 const RX_POLL_INTERVAL_US: u32 = 100;
 const STAGE_TIMEOUT_UNITS: u64 = 63_897_600 * 5; // ~5 ms
+#[cfg(feature = "device-mobile-node")]
 const EXCHANGE_PERIOD_MS: u64 = 100;
+#[cfg(feature = "device-mobile-node")]
 const MAX_RETRIES: u8 = 2;
 
 #[panic_handler]
@@ -70,25 +77,28 @@ fn main() -> ! {
     let executor = EXECUTOR.init(esp_rtos::embassy::Executor::new());
 
     executor.run(|spawner| {
-        spawner.must_spawn(ranging_task(
-            peripherals.SPI2,
-            peripherals.GPIO4,
-            peripherals.GPIO18,
-            peripherals.GPIO19,
-            peripherals.GPIO23,
-            peripherals.GPIO27,
-        ));
+        spawner.spawn(
+            ranging_task(
+                peripherals.SPI2,
+                peripherals.GPIO4,
+                peripherals.GPIO18,
+                peripherals.GPIO19,
+                peripherals.GPIO23,
+                peripherals.GPIO27,
+            )
+            .expect("ranging task already spawned"),
+        );
     });
 }
 
 #[embassy_executor::task]
 async fn ranging_task(
-    spi2: esp_hal::peripherals::SPI2,
-    gpio4: esp_hal::peripherals::GPIO4,
-    gpio18: esp_hal::peripherals::GPIO18,
-    gpio19: esp_hal::peripherals::GPIO19,
-    gpio23: esp_hal::peripherals::GPIO23,
-    gpio27: esp_hal::peripherals::GPIO27,
+    spi2: esp_hal::peripherals::SPI2<'static>,
+    gpio4: esp_hal::peripherals::GPIO4<'static>,
+    gpio18: esp_hal::peripherals::GPIO18<'static>,
+    gpio19: esp_hal::peripherals::GPIO19<'static>,
+    gpio23: esp_hal::peripherals::GPIO23<'static>,
+    gpio27: esp_hal::peripherals::GPIO27<'static>,
 ) {
     let mut delay = Delay::new();
     let mut reset = esp_hal::gpio::Output::new(
@@ -341,6 +351,7 @@ where
                             }
                         }
                     }
+                    Ok(Some(Action::Measurement(_))) => {}
                     Ok(None) => {}
                     Err(_) => {
                         let _ = responder.on_timeout();

@@ -22,11 +22,11 @@ long-term TDoA solver is deferred until enough devices exist.
 
 ## Build and test
 
-The session container has no Rust toolchain or Cargo registry access. Tools
-live in the image recipe and become available after the recipe is merged and a
-new session starts. See `docs/deferred-work.md` for the first-build handoff.
+The project image contains the Rust toolchain, the esp-rs Xtensa toolchain, and
+vendored Cargo dependencies, so builds run offline inside a session. See
+`docs/deferred-work.md` for work that still needs physical hardware.
 
-Host checks (after the image is available):
+Host checks:
 
 ```sh
 cargo test
@@ -34,7 +34,8 @@ cargo run -p sim -- --distance-mm 2500 --sequences 5
 ./scripts/verify.sh   # host tests + simulator + both firmware builds
 ```
 
-Firmware build (after `. /usr/local/bin/export-esp.sh`):
+Firmware build (after `. /usr/local/bin/export-esp.sh`; `.cargo/config.toml`
+selects `build-std=core` and the ESP32 linker script):
 
 ```sh
 cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \

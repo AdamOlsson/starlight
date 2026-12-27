@@ -202,12 +202,6 @@ where
             .map_err(Error::Spi)
     }
 
-    fn read_u16(&mut self, reg: u8, sub: Option<u8>) -> Result<u16, Error<SPI::Error>> {
-        let mut bytes = [0u8; 2];
-        self.read_reg(reg, sub, &mut bytes)?;
-        Ok(u16::from_le_bytes(bytes))
-    }
-
     fn read_u32(&mut self, reg: u8, sub: Option<u8>) -> Result<u32, Error<SPI::Error>> {
         let mut bytes = [0u8; 4];
         self.read_reg(reg, sub, &mut bytes)?;
@@ -401,6 +395,12 @@ mod tests {
                 written: Vec::new(),
                 response: response.iter().copied().collect(),
             }
+        }
+    }
+
+    impl embedded_hal::spi::Error for MockError {
+        fn kind(&self) -> embedded_hal::spi::ErrorKind {
+            embedded_hal::spi::ErrorKind::Other
         }
     }
 
