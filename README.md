@@ -1,4 +1,4 @@
-# Starlight
+# starlight
 
 UWB ranging and positioning for an ArduPilot drone using ESP32-WROOM +
 DW1000 boards.

@@ -1,4 +1,4 @@
-# Starlight
+# starlight
 
 UWB positioning system for an ArduPilot drone. Base stations provide fixed
 references; a mobile node determines its position and supplies it to the

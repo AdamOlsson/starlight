@@ -14,7 +14,7 @@ has not been built as an image.
 start a new session from it:
 
 ```sh
-holosmith image build Starlight
+holosmith image build starlight
 ```
 
 **Next steps**:

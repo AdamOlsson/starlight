@@ -1,6 +1,6 @@
 #![no_std]
 
-//! Minimal DW1000 driver for the Starlight ranging prototype.
+//! Minimal DW1000 driver for the starlight ranging prototype.
 //!
 //! The driver only depends on `embedded-hal` traits so it can be tested with
 //! fake SPI and delay implementations on the host.

@@ -1,4 +1,4 @@
-# Holosmith recipe for Starlight.
+# Holosmith recipe for starlight.
 # Tag = digest(Dockerfile bytes + base tag), not the files COPY'd below:
 # touch this file in the same commit as any Cargo.lock/dependency change.
 ARG HOLOSMITH_BASE_IMAGE
