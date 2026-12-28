@@ -11,7 +11,9 @@ flashed as `device-base-station`); the second board is not attached. Calibration
 also requires a known measured distance.
 
 **Completed**: pin map confirmed (`SCK=18`, `MISO=19`, `MOSI=23`, `CS=4`,
-`RST=27`, `IRQ=34`); DW1000 `DEV_ID` reads `0xDECA0130`; both firmware feature
+`RST=27`, `IRQ=34`) and checked against the ESP32-WROOM-32 Datasheet v2.9
+(VSPI pins; none strapping or flash-reserved; GPIO34 input-only); DW1000
+`DEV_ID` reads `0xDECA0130`; both firmware feature
 builds boot to `status=ready`. Fixed DW1000 read/write header polarity, SPI
 mode (`Mode::_2`), `TRXOFF` before TX with receive re-enabled after TX, and the
 `CHAN_CTRL` field layout, with mock-SPI tests.
