@@ -32,6 +32,7 @@ const SUB_LDE_RXANTD: u8 = 0x04;
 const SYS_CFG_VALUE: u16 = 0x0100;
 const SYS_CTRL_TXSTRT: u16 = 0x0002;
 const SYS_CTRL_TXDLYS: u16 = 0x0004;
+const SYS_CTRL_TRXOFF: u16 = 0x0040;
 const SYS_CTRL_RXENAB: u16 = 0x0100;
 
 const SYS_STATUS_TXFRS: u32 = 0x0080;
@@ -84,10 +85,14 @@ pub fn channel_control_value(config: &RadioConfig) -> Result<u32, Error<core::co
     if config.channel != 5 || !config.prf_64mhz {
         return Err(Error::ConfigUnsupported);
     }
+    let channel = config.channel as u32;
     let preamble_code = 9u32;
-    Ok((config.channel as u32 & 0x0F)
-        | (1u32 << 4)
-        | (preamble_code << 8)
+    let prf = 2u32; // 64 MHz PRF
+    Ok((channel & 0x0F)
+        | ((channel & 0x0F) << 4)
+        | (prf << 8)
+        | (prf << 10)
+        | (preamble_code << 12)
         | (preamble_code << 16))
 }
 
@@ -163,7 +168,7 @@ where
         data: &mut [u8],
     ) -> Result<(), Error<SPI::Error>> {
         let mut header = [0u8; 2];
-        header[0] = 0x80 | (reg & 0x3F);
+        header[0] = reg & 0x3F;
         let header_len = if let Some(sub) = sub {
             header[0] |= 0x40;
             header[1] = sub;
@@ -186,7 +191,7 @@ where
         data: &[u8],
     ) -> Result<(), Error<SPI::Error>> {
         let mut header = [0u8; 2];
-        header[0] = reg & 0x3F;
+        header[0] = 0x80 | (reg & 0x3F);
         let header_len = if let Some(sub) = sub {
             header[0] |= 0x40;
             header[1] = sub;
@@ -246,6 +251,7 @@ where
 
         let panadr =
             (config.short_address as u32) << 16 | config.pan_id as u32;
+        self.write_u16(REG_SYS_CTRL, None, SYS_CTRL_TRXOFF)?;
         self.write_reg(REG_PANADR, None, &panadr.to_le_bytes())?;
         self.write_u16(REG_SYS_CFG, None, SYS_CFG_VALUE)?;
 
@@ -325,6 +331,9 @@ where
         self.write_reg(REG_TX_FCTRL, None, &tx_fctrl.to_le_bytes())?;
         self.clear_status()?;
 
+        // TXSTRT is ignored while the receiver is enabled; force the
+        // transceiver into the off/idle state before starting TX.
+        self.write_u16(REG_SYS_CTRL, None, SYS_CTRL_TRXOFF)?;
         let control = if let Some(at) = at {
             self.write_u40(REG_DX_TIME, None, at)?;
             SYS_CTRL_TXSTRT | SYS_CTRL_TXDLYS
@@ -336,6 +345,7 @@ where
         self.wait_status(SYS_STATUS_TXFRS, TX_TIMEOUT_US)?;
         let tx_time = self.read_u40(REG_TX_TIME, None)? & TIMESTAMP_MASK;
         self.clear_status()?;
+        self.enable_receive()?;
         Ok(tx_time)
     }
 
@@ -453,6 +463,7 @@ mod tests {
             MockDelay,
         );
         assert_eq!(radio.read_device_id(), Ok(DEVICE_ID));
+        assert_eq!(radio.spi.written, Vec::from([0x00]));
     }
 
     #[test]
@@ -464,14 +475,14 @@ mod tests {
         let mock = radio.spi;
         assert_eq!(
             mock.written,
-            Vec::from([0x03, 0x34, 0x12, 0x58, 0x04, 0x00, 0x40])
+            Vec::from([0x83, 0x34, 0x12, 0xD8, 0x04, 0x00, 0x40])
         );
     }
 
     #[test]
     fn radio_profile_values_are_deterministic() {
         let config = RadioConfig::default();
-        assert_eq!(channel_control_value(&config), Ok(0x0009_0915));
+        assert_eq!(channel_control_value(&config), Ok(0x0009_9A55));
         assert_eq!(
             tx_fctrl_value(10, &config),
             Ok(10 | (2 << 14) | (2 << 16) | (2 << 18) | (1 << 20))
@@ -525,8 +536,17 @@ mod tests {
         let tx_time = radio.send_frame(&[0x11, 0x22, 0x33], None).unwrap();
         assert_eq!(tx_time, tx_timestamp);
         let written = radio.spi.written;
-        assert_eq!(written[0], 0x09); // TX_BUFFER
+        assert_eq!(written[0], 0x89); // TX_BUFFER write header
         assert_eq!(&written[1..4], &[0x11, 0x22, 0x33]);
+        assert!(written
+            .windows(3)
+            .any(|window| window == [0x8D, 0x40, 0x00])); // TRXOFF before TX
+        assert!(written
+            .windows(3)
+            .any(|window| window == [0x8D, 0x02, 0x00])); // TXSTRT
+        assert!(written
+            .windows(3)
+            .any(|window| window == [0x8D, 0x00, 0x01])); // RXENAB after TX
     }
 
     #[test]
@@ -541,7 +561,7 @@ mod tests {
         let written = radio.spi.written;
         assert!(written
             .windows(6)
-            .any(|window| window == [0x0A, 0x40, 0x23, 0x01, 0x00, 0x00]));
+            .any(|window| window == [0x8A, 0x40, 0x23, 0x01, 0x00, 0x00]));
     }
 
     #[test]

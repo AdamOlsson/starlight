@@ -44,10 +44,11 @@ cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
   --features device-base-station
 ```
 
-Flash from a host with USB access:
+Flash from a host with USB access (the image does not currently embed an
+ESP-IDF app descriptor, so pass `--ignore-app-descriptor`):
 
 ```sh
-espflash flash --chip esp32 --port /dev/ttyUSB0 \
+espflash flash --chip esp32 --port /dev/ttyUSB0 --ignore-app-descriptor \
   target/xtensa-esp32-none-elf/release/starlight-firmware
 ```
 

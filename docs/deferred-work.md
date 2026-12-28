@@ -4,58 +4,31 @@ Work that could not be completed in the current environment. Each entry lists
 the prerequisite and the next verification step. Remove an entry when it is
 done.
 
-## 1. Rebuilt image verification
+## 1. DW1000 ranging exchange and calibration
 
-**Blocked by**: no Docker daemon in this session, so the updated
-`docker/Dockerfile` (pinned `espup`, sysroot vendoring for `build-std=core`)
-has not been built as an image.
+**Blocked by**: only one ESP32 UWB board is connected (`/dev/ttyUSB0`, currently
+flashed as `device-base-station`); the second board is not attached. Calibration
+also requires a known measured distance.
 
-**Prerequisite**: merge the branch and rebuild the image on the host, then
-start a new session from it:
+**Completed**: pin map confirmed (`SCK=18`, `MISO=19`, `MOSI=23`, `CS=4`,
+`RST=27`, `IRQ=34`); DW1000 `DEV_ID` reads `0xDECA0130`; both firmware feature
+builds boot to `status=ready`. Fixed DW1000 read/write header polarity, SPI
+mode (`Mode::_2`), `TRXOFF` before TX with receive re-enabled after TX, and the
+`CHAN_CTRL` field layout, with mock-SPI tests.
 
-```sh
-holosmith image build starlight
-```
-
-**Next steps**:
-
-1. Confirm `. /usr/local/bin/export-esp.sh` works and `rustup toolchain list`
-   shows both `1.88.0` and `esp`.
-2. Confirm `cargo +esp build -p firmware ...` resolves every workspace and
-   sysroot dependency from `/usr/local/cargo-vendor` with
-   `CARGO_NET_OFFLINE=true`; fix the Dockerfile's `cargo vendor` invocation if
-   anything is missing.
-3. Run `./scripts/verify.sh` and confirm both firmware feature builds succeed
-   offline with no warnings.
-
-**Verification**: `./scripts/verify.sh` passes in the new image, and disabling
-either or both firmware device features still fails with the `compile_error!`
-in `crates/firmware/src/main.rs`.
-
-## 2. DW1000 hardware bring-up
-
-**Blocked by**: `/dev/ttyUSB0` is bound into sessions as `esp32` (CP2102,
-10c4:ea60), but the session user lacked access because the binding did not
-specify `gid = "dialout"`; permissions take effect only after merge and in a
-new session.
-
-**Prerequisite**: flash the two boards from a host with USB access using the
-commands in `README.md`; one board built with `device-mobile-node`, the other
-with `device-base-station`.
+**Prerequisite**: connect the second board, then flash one board with
+`device-mobile-node` and the other with `device-base-station` (use
+`--ignore-app-descriptor`; see `README.md`).
 
 **Next steps**:
 
-1. Confirm the Makerfabs ESP32 UWB pin map in
-   `crates/firmware/src/board.rs` against the actual board silkscreen or
-   schematic (`SCK`, `MISO`, `MOSI`, `CS`, `IRQ`, `RST`).
-2. Confirm the DW1000 device ID reads `0xDECA0130` and the radio profile
-   (channel 5, 64 MHz PRF, 6.8 Mbps, preamble 128, PAC 8) configures without
-   error.
-3. Capture serial logs from both boards and verify a ranging exchange
-   completes at short distance (e.g. 1 m).
-4. If the register-level init sequence needs adjustment, fix it in
-   `crates/dw1000` and add a mock-SPI test for the changed transaction.
-5. Calibrate `antenna_delay` at known distances using the procedure in
+1. Capture serial logs from both boards and verify a ranging exchange completes
+   at short distance (e.g. 1 m): mobile node prints `status=ok`, base station
+   prints `status=report_sent`.
+2. If the exchange fails to receive frames, check the radio profile/channel
+   configuration (`CHAN_CTRL`/`SYS_CFG`) and fix it in `crates/dw1000` with a
+   mock-SPI test.
+3. Calibrate `antenna_delay` at known distances using the procedure in
    `README.md`, then update the board radio configs.
 
 **Verification**: mobile node prints repeated successful range measurements;
