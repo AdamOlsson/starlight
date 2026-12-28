@@ -3,13 +3,15 @@
 name = "starlight"          # generated from the directory name; never read
 dockerfile = "docker/Dockerfile"
 
-[devices.ESP32_0]
+# Logical device names must be lowercase: start with a lowercase letter and use
+# only lowercase letters, digits, `-` and `_` (max 64 characters).
+[devices.esp32_0]
 path = "/dev/ttyUSB0"
 gid = 20
 
-[devices.ESP32_1]
+[devices.esp32_1]
 path = "/dev/ttyUSB1"
 gid = 20
 
 [session]
-devices = ["ESP32_0", "ESP32_1"]
+devices = ["esp32_0", "esp32_1"]
