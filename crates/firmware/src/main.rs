@@ -112,7 +112,7 @@ async fn ranging_task(
         spi2,
         esp_hal::spi::master::Config::default()
             .with_frequency(esp_hal::time::Rate::from_mhz(4))
-            .with_mode(esp_hal::spi::Mode::_0),
+            .with_mode(esp_hal::spi::Mode::_2),
     )
     .unwrap()
     .with_sck(gpio18)
@@ -135,8 +135,18 @@ async fn ranging_task(
     };
 
     let mut radio = Dw1000::new(spi_device, Delay::new());
-    if radio.init(&RADIO_CONFIG).is_err() {
-        esp_println::println!("device={DEVICE_NAME} status=init_error");
+    if let Err(error) = radio.init(&RADIO_CONFIG) {
+        esp_println::println!(
+            "device={DEVICE_NAME} status=init_error error={error:?}"
+        );
+        match radio.read_device_id() {
+            Ok(id) => esp_println::println!(
+                "device={DEVICE_NAME} status=device_id value=0x{id:08x}"
+            ),
+            Err(error) => esp_println::println!(
+                "device={DEVICE_NAME} status=device_id_error error={error:?}"
+            ),
+        }
         loop {
             Timer::after(Duration::from_secs(1)).await;
         }

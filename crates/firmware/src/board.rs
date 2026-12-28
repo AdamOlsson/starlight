@@ -1,15 +1,15 @@
 #![allow(dead_code)]
 
-//! Board-specific constants for the Makerfabs ESP32 UWB (ESP32-WROOM + DW1000).
+//! Board-specific constants for the ESP32 UWB (ESP32-WROOM + DW1000).
 //!
-//! Verify the pin numbers against the actual board silkscreen or schematic
-//! before flashing; all board-specific choices live in this module.
+//! Pin map confirmed against the ESP32 UWB / UWB Pro (non-display) pinout and
+//! hardware bring-up; all board-specific choices live in this module.
 
 use dw1000::RadioConfig;
 use embedded_hal::delay::DelayNs;
 use embedded_hal::digital::OutputPin;
 
-/// Makerfabs ESP32 UWB assumed pin map.
+/// Confirmed ESP32 UWB / UWB Pro (non-display) pin map.
 pub const PIN_DW_SCK: u8 = 18;
 pub const PIN_DW_MISO: u8 = 19;
 pub const PIN_DW_MOSI: u8 = 23;
