@@ -7,5 +7,9 @@ dockerfile = "docker/Dockerfile"
 path = "/dev/ttyUSB0"
 gid = 20
 
+[devices.esp32_1]
+path = "/dev/ttyUSB1"
+gid = 20
+
 [session]
-devices = ["esp32"]
+devices = ["esp32", "esp32_1"]
