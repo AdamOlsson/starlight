@@ -34,8 +34,10 @@ in `crates/firmware/src/main.rs`.
 
 ## 2. DW1000 hardware bring-up
 
-**Blocked by**: no serial/USB devices in the session container and no physical
-board access.
+**Blocked by**: `/dev/ttyUSB0` is bound into sessions as `esp32` (CP2102,
+10c4:ea60), but the session user lacked access because the binding did not
+specify `gid = "dialout"`; permissions take effect only after merge and in a
+new session.
 
 **Prerequisite**: flash the two boards from a host with USB access using the
 commands in `README.md`; one board built with `device-mobile-node`, the other
