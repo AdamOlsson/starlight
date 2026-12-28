@@ -2,3 +2,9 @@
 # The machine's config is a different file: /var/lib/holosmith/config.toml.
 name = "starlight"          # generated from the directory name; never read
 dockerfile = "docker/Dockerfile"
+
+[devices.esp32]
+path = "/dev/ttyUSB0"
+
+[session]
+devices = ["esp32"]
