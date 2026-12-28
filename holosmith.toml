@@ -3,13 +3,13 @@
 name = "starlight"          # generated from the directory name; never read
 dockerfile = "docker/Dockerfile"
 
-[devices.esp32]
+[devices.ESP32_0]
 path = "/dev/ttyUSB0"
 gid = 20
 
-[devices.esp32_1]
+[devices.ESP32_1]
 path = "/dev/ttyUSB1"
 gid = 20
 
 [session]
-devices = ["esp32", "esp32_1"]
+devices = ["ESP32_0", "ESP32_1"]
