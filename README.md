@@ -73,4 +73,5 @@ the hardware antenna delay a second time.
 
 - `GLOSSARY.md` — canonical project terms.
 - `docs/adr/` — recorded design decisions.
+- `docs/calibration.md` — step-by-step antenna-delay calibration procedure.
 - `docs/deferred-work.md` — work blocked on missing dependencies or hardware.
