@@ -28,7 +28,7 @@ pub const PIN_DW_IRQ: u8 = 34;
 pub const BASE_STATION_RADIO: RadioConfig = RadioConfig {
     pan_id: ranging::PAN_ID,
     short_address: ranging::BASE_STATION_ADDRESS,
-    antenna_delay: 175,
+    antenna_delay: 141,
     channel: 5,
     prf_64mhz: true,
     data_rate_6m8: true,
@@ -39,7 +39,7 @@ pub const BASE_STATION_RADIO: RadioConfig = RadioConfig {
 pub const MOBILE_NODE_RADIO: RadioConfig = RadioConfig {
     pan_id: ranging::PAN_ID,
     short_address: ranging::MOBILE_NODE_ADDRESS,
-    antenna_delay: 175,
+    antenna_delay: 141,
     channel: 5,
     prf_64mhz: true,
     data_rate_6m8: true,

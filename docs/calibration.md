@@ -7,7 +7,7 @@ Current expected device roles:
 - `/dev/ttyUSB0` = `mobile_node`
 - `/dev/ttyUSB1` = `base_station`
 - hardware antenna delay fixed at `16384` on both boards
-- calibrated software `antenna_delay = 175` units (for the current 970 mm setup)
+- calibrated software `antenna_delay = 141` units (for the current 1908 mm setup)
 
 ## 1. Place and measure the boards
 
@@ -56,10 +56,11 @@ DW1000 time units (about `4.69 mm` per unit). The calibrated value is therefore:
 antenna_delay = (mean_reported_mm - measured_mm) / 4.69176
 ```
 
-Calibration at `970 mm` used a stable capture: mean reported `1789.6 mm`,
-so `antenna_delay = 175` units gives a predicted calibrated mean of `968.5 mm`.
-After reflashing, a 48-sample verification capture averaged `971.7 mm`
-corrected (measured `970 mm`).
+Final calibration at `1908 mm`: two stable captures averaged raw `2568.5 mm`,
+so `antenna_delay = 141` units gives a predicted calibrated mean of `1907.0 mm`.
+After reflashing, a 48-sample verification capture averaged `1889.7 mm`
+corrected (measured `1908 mm`, std `20.9 mm`). Earlier setups at `970 mm`
+and `1673 mm` had larger placement/reference variation.
 
 After the new value is computed:
 
