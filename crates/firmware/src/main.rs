@@ -156,7 +156,9 @@ async fn ranging_task(
     let protocol_config = ProtocolConfig::new(
         LOCAL_ADDRESS,
         PEER_ADDRESS,
-        RADIO_CONFIG.antenna_delay as u32,
+        // The antenna delay is programmed into the DW1000 hardware; do not
+        // subtract it a second time in software.
+        0,
     );
 
     #[cfg(feature = "device-mobile-node")]
@@ -243,7 +245,7 @@ where
             return Err("response_timeout");
         }
     };
-    let (final_frame, final_at) =
+    let (mut final_frame, final_at) =
         match initiator.on_frame(&response_frame, response_rx) {
             Ok(Action::Send { frame, at }) => (frame, at),
             _ => {
@@ -251,6 +253,29 @@ where
                 return Err("bad_response");
             }
         };
+    // The DW1000 truncates a delayed-TX schedule to a 512-unit grid and adds
+    // the TX antenna delay to the reported TX timestamp. Put that reported
+    // timestamp in the Final frame so the responder computes ToF from the
+    // same hardware time reference as the other timestamps.
+    if let Some(scheduled) = final_at {
+        let grid = scheduled & !0x1FF;
+        let actual = ranging::timestamp::wrapped_add(
+            grid,
+            RADIO_CONFIG.antenna_delay as u64,
+        );
+        if let ranging::Message::Final {
+            poll_tx,
+            response_rx,
+            ..
+        } = final_frame.message
+        {
+            final_frame.message = ranging::Message::Final {
+                poll_tx,
+                response_rx,
+                final_tx: actual,
+            };
+        }
+    }
     let final_tx = match transmit(radio, &final_frame, final_at) {
         Ok(tx_time) => tx_time,
         Err(_) => {

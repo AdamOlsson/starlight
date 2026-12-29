@@ -61,10 +61,13 @@ addresses (`base_station` = `0x0001`, `mobile_node` = `0x0002`), and the radio
 profile in `crates/firmware/src/board.rs` (channel 5, 64 MHz PRF, 6.8 Mbps,
 preamble 128, PAC 8).
 
-To calibrate antenna delay, place the boards at a known distance, run with
-antenna delay `0`, compare reported corrected distance with the known
-distance, and adjust the configured antenna-delay constant until the mean
-error is minimized. Raw distance remains visible for comparison.
+The configured `antenna_delay` is written to the DW1000 TX and RX antenna-delay
+registers and therefore affects the hardware timestamps. To calibrate antenna
+delay, place the boards at a known distance, run with antenna delay `0`,
+compare the reported distance with the known distance, and adjust the
+configured antenna-delay constant until the mean error is minimized. Raw and
+corrected distance remain visible for comparison; software does not subtract
+the hardware antenna delay a second time.
 
 ## Documentation
 
