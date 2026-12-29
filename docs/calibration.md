@@ -1,86 +1,62 @@
 # Antenna-delay calibration
 
-Step-by-step calibration for the two-board ranging prototype.
+Firmware is flashed. `mobile_node` is on this PC at `/dev/ttyUSB0`;
+`base_station` is powered from another PC. `antenna_delay = 16384` on both.
 
-The current firmware is already flashed with:
+## 1. Place and measure
 
-- `/dev/ttyUSB0` = `mobile_node`
-- `/dev/ttyUSB1` = `base_station`
-- `antenna_delay = 16384` on both boards
+Place boards facing each other, 0.5–2 m apart, clear line of sight. Measure
+reference point to reference point in millimetres.
 
-## 1. Place and measure the boards
+## 2. Capture serial output
 
-1. Put the two boards facing each other with clear line of sight, about 0.5–2 m
-   apart.
-2. Keep them still and away from your body and metal objects.
-3. Measure the distance between the same two reference points on each board,
-   for example antenna center to antenna center.
-4. Write it down in millimetres, for example `1000 mm` or `876 mm`.
-
-## 2. Capture the serial output
-
-In a terminal inside this session container, run:
+On this PC (`mobile_node`):
 
 ```bash
-for p in /dev/ttyUSB0 /dev/ttyUSB1; do
-    stty -F "$p" 115200 raw -echo
-done
-
+stty -F /dev/ttyUSB0 115200 raw -echo
 timeout 5 cat /dev/ttyUSB0 > /tmp/mobile_cal.txt &
-m=$!
-timeout 5 cat /dev/ttyUSB1 > /tmp/base_cal.txt &
-b=$!
-wait $m $b || true
-
-echo "=== MOBILE_OK ==="
+wait || true
 grep 'status=ok' /tmp/mobile_cal.txt | head -20
-echo "=== BASE_REPORT_COUNT ==="
+```
+
+On the other PC (`base_station`, replace the port if needed):
+
+```bash
+stty -F /dev/ttyUSB0 115200 raw -echo
+timeout 5 cat /dev/ttyUSB0 > /tmp/base_cal.txt &
+wait || true
 grep -c 'status=report_sent' /tmp/base_cal.txt
 ```
 
-## 3. Paste the results for calibration
+## 3. Paste results
 
 Provide:
 
-1. The measured distance, for example `Measured distance: 950 mm`.
-2. The command output, especially the `status=ok` lines.
+1. Measured distance in mm.
+2. `status=ok` lines from `mobile_cal.txt`.
 
-## 4. Calibration calculation
-
-The current baseline is `antenna_delay = 16384`. With both boards using the
-same value, changing the delay by `Δ` changes the reported distance by about
-`9.38 mm` per unit in the opposite direction. The new value is therefore:
+## 4. Calculate
 
 ```text
 new_antenna_delay = 16384 + (mean_reported_mm - measured_mm) / 9.383
 ```
 
-After the new value is computed:
+Then:
 
-1. Update `antenna_delay` in both `BASE_STATION_RADIO` and `MOBILE_NODE_RADIO`
-   in `crates/firmware/src/board.rs`.
-2. Rebuild both firmware features with `./scripts/verify.sh`.
-3. Reflash `/dev/ttyUSB0` with `device-mobile-node` and `/dev/ttyUSB1` with
-   `device-base-station` using `--ignore-app-descriptor`.
-4. Re-capture the serial logs and confirm the mean reported distance matches
-   the measured distance.
+1. Update `antenna_delay` in `BASE_STATION_RADIO` and `MOBILE_NODE_RADIO` in
+   `crates/firmware/src/board.rs`.
+2. Run `./scripts/verify.sh`.
+3. Reflash `mobile_node` on this PC and `base_station` on its PC.
+4. Recapture and confirm mean distance matches.
 5. Remove the calibration entry from `docs/deferred-work.md` and commit.
 
-## 5. Reflash commands
+## 5. Reflash
 
 ```sh
-. /usr/local/bin/export-esp.sh
-
-cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
-  --features device-base-station
-cp target/xtensa-esp32-none-elf/release/starlight-firmware /tmp/base.bin
-
-cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
-  --features device-mobile-node
-cp target/xtensa-esp32-none-elf/release/starlight-firmware /tmp/mobile.bin
-
-espflash flash --chip esp32 --port /dev/ttyUSB0 --ignore-app-descriptor \
-  --non-interactive /tmp/mobile.bin
-espflash flash --chip esp32 --port /dev/ttyUSB1 --ignore-app-descriptor \
-  --non-interactive /tmp/base.bin
+./scripts/flash.sh mobile_node /dev/ttyUSB0
+# On the PC powering base_station:
+./scripts/flash.sh base_station <port>
 ```
+
+The script runs in the local starlight image and passes the serial device into
+the container.

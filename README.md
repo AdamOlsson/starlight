@@ -44,13 +44,19 @@ cargo +esp build -p firmware --release --target xtensa-esp32-none-elf \
   --features device-base-station
 ```
 
-Flash from a host with USB access (the image does not currently embed an
-ESP-IDF app descriptor, so pass `--ignore-app-descriptor`):
+Flash from a host or session with USB access using the role-specific script
+(the image does not currently embed an ESP-IDF app descriptor, so the script
+passes `--ignore-app-descriptor`):
 
 ```sh
-espflash flash --chip esp32 --port /dev/ttyUSB0 --ignore-app-descriptor \
-  target/xtensa-esp32-none-elf/release/starlight-firmware
+./scripts/flash.sh mobile_node   # /dev/ttyUSB0
+./scripts/flash.sh base_station  # /dev/ttyUSB1
 ```
+
+The script builds the selected firmware feature and flashes it. Pass a second
+argument to use a different serial port. When run on the host, it starts a
+throwaway container from the local starlight image, mounts the checkout at
+`/work`, and passes the selected serial device into the container.
 
 ## Serial output and calibration
 
