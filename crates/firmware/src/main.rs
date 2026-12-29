@@ -156,9 +156,7 @@ async fn ranging_task(
     let protocol_config = ProtocolConfig::new(
         LOCAL_ADDRESS,
         PEER_ADDRESS,
-        // The antenna delay is programmed into the DW1000 hardware; do not
-        // subtract it a second time in software.
-        0,
+        RADIO_CONFIG.antenna_delay as u32,
     );
 
     #[cfg(feature = "device-mobile-node")]
@@ -261,7 +259,7 @@ where
         let grid = scheduled & !0x1FF;
         let actual = ranging::timestamp::wrapped_add(
             grid,
-            RADIO_CONFIG.antenna_delay as u64,
+            dw1000::DEFAULT_ANTENNA_DELAY as u64,
         );
         if let ranging::Message::Final {
             poll_tx,

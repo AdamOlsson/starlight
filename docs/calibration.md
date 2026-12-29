@@ -2,11 +2,12 @@
 
 Step-by-step calibration for the two-board ranging prototype.
 
-The current firmware is already flashed with:
+Current expected device roles:
 
 - `/dev/ttyUSB0` = `mobile_node`
 - `/dev/ttyUSB1` = `base_station`
-- `antenna_delay = 16384` on both boards
+- hardware antenna delay fixed at `16384` on both boards
+- calibrated software `antenna_delay = 209` units (for the current 1300 mm setup)
 
 ## 1. Place and measure the boards
 
@@ -47,13 +48,17 @@ Provide:
 
 ## 4. Calibration calculation
 
-The current baseline is `antenna_delay = 16384`. With both boards using the
-same value, changing the delay by `Δ` changes the reported distance by about
-`9.38 mm` per unit in the opposite direction. The new value is therefore:
+The DW1000 hardware antenna-delay registers are fixed at the typical value
+`16384`. `RadioConfig::antenna_delay` is the residual software correction in
+DW1000 time units (about `4.69 mm` per unit). The calibrated value is therefore:
 
 ```text
-new_antenna_delay = 16384 + (mean_reported_mm - measured_mm) / 9.383
+antenna_delay = (mean_reported_mm - measured_mm) / 4.69176
 ```
+
+Calibration at `1300 mm` used the stable second capture: mean reported
+`2282.2 mm` (std `77.8 mm`), so `antenna_delay = 209` units gives a predicted
+calibrated mean of `1301.6 mm`.
 
 After the new value is computed:
 
