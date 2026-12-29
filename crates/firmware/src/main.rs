@@ -151,6 +151,7 @@ async fn ranging_task(
             Timer::after(Duration::from_secs(1)).await;
         }
     }
+    #[cfg(feature = "device-mobile-node")]
     esp_println::println!("device={DEVICE_NAME} status=ready");
 
     let protocol_config = ProtocolConfig::new(
@@ -359,38 +360,23 @@ where
     let mut responder = Responder::new(config);
     loop {
         match wait_for_frame(radio) {
-            Ok(Some((frame, rx_time))) => {
-                let sequence = frame.sequence;
-                match responder.on_frame(&frame, rx_time) {
-                    Ok(Some(Action::Send { frame: reply, at })) => {
-                        let is_report = matches!(
-                            reply.message,
-                            ranging::Message::Report(_)
-                        );
-                        match transmit(radio, &reply, at) {
-                            Ok(tx_time) => {
-                                let _ = responder.on_tx_complete(tx_time);
-                                if is_report {
-                                    esp_println::println!(
-                                        "device={DEVICE_NAME} seq={sequence} status=report_sent"
-                                    );
-                                }
-                            }
-                            Err(_) => {
-                                let _ = responder.on_timeout();
-                                esp_println::println!(
-                                    "device={DEVICE_NAME} seq={sequence} status=tx_error"
-                                );
-                            }
+            Ok(Some((frame, rx_time))) => match responder.on_frame(&frame, rx_time) {
+                Ok(Some(Action::Send { frame: reply, at })) => {
+                    match transmit(radio, &reply, at) {
+                        Ok(tx_time) => {
+                            let _ = responder.on_tx_complete(tx_time);
+                        }
+                        Err(_) => {
+                            let _ = responder.on_timeout();
                         }
                     }
-                    Ok(Some(Action::Measurement(_))) => {}
-                    Ok(None) => {}
-                    Err(_) => {
-                        let _ = responder.on_timeout();
-                    }
                 }
-            }
+                Ok(Some(Action::Measurement(_))) => {}
+                Ok(None) => {}
+                Err(_) => {
+                    let _ = responder.on_timeout();
+                }
+            },
             Ok(None) => {
                 if !responder.is_idle() {
                     let _ = responder.on_timeout();

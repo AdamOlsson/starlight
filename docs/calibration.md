@@ -22,14 +22,8 @@ wait || true
 grep 'status=ok' /tmp/mobile_cal.txt | head -20
 ```
 
-On the other PC (`base_station`, replace the port if needed):
-
-```bash
-stty -F /dev/ttyUSB0 115200 raw -echo
-timeout 5 cat /dev/ttyUSB0 > /tmp/base_cal.txt &
-wait || true
-grep -c 'status=report_sent' /tmp/base_cal.txt
-```
+The `base_station` runs silently once powered, so no serial capture is needed
+from it.
 
 ## 3. Paste results
 

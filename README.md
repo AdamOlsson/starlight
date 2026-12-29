@@ -61,8 +61,8 @@ throwaway container from the local starlight image, mounts the checkout at
 ## Serial output and calibration
 
 The `mobile_node` prints one line per successful measurement with raw and
-antenna-delay-corrected distances. The `base_station` prints exchange
-diagnostics. Both use one IEEE 802.15.4 PAN (`0xF00D`), 16-bit short
+antenna-delay-corrected distances. The `base_station` runs silently once
+initialized. Both use one IEEE 802.15.4 PAN (`0xF00D`), 16-bit short
 addresses (`base_station` = `0x0001`, `mobile_node` = `0x0002`), and the radio
 profile in `crates/firmware/src/board.rs` (channel 5, 64 MHz PRF, 6.8 Mbps,
 preamble 128, PAC 8).
