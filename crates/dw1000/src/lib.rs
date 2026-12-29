@@ -9,6 +9,8 @@ use embedded_hal::delay::DelayNs;
 use embedded_hal::spi::{Operation, SpiDevice};
 
 pub const DEVICE_ID: u32 = 0xDECA_0130;
+/// Typical calibrated TX/RX antenna-delay register value.
+pub const DEFAULT_ANTENNA_DELAY: u16 = 0x4000;
 pub const TIMESTAMP_MASK: u64 = (1u64 << 40) - 1;
 
 const REG_DEV_ID: u8 = 0x00;
@@ -444,8 +446,12 @@ where
         let ec_ctrl = self.read_u32(REG_EC_CTRL, None)?;
         self.write_u32(REG_EC_CTRL, None, ec_ctrl | 0x0000_0004)?;
 
-        self.write_u16(REG_TX_ANTD, None, config.antenna_delay)?;
-        self.write_u16(REG_LDE, Some(SUB_LDE_RXANTD), config.antenna_delay)?;
+        self.write_u16(REG_TX_ANTD, None, DEFAULT_ANTENNA_DELAY)?;
+        self.write_u16(
+            REG_LDE,
+            Some(SUB_LDE_RXANTD),
+            DEFAULT_ANTENNA_DELAY,
+        )?;
 
         self.clear_status()?;
         self.enable_receive()?;
@@ -710,7 +716,7 @@ mod tests {
             .any(|w| w == [0x83, 0x02, 0x00, 0x0D, 0xF0])); // PANADR
         assert!(written
             .windows(5)
-            .any(|w| w == [0xEE, 0x84, 0x30, 0x34, 0x12])); // LDE_RXANTD
+            .any(|w| w == [0xEE, 0x84, 0x30, 0x00, 0x40])); // LDE_RXANTD
         assert!(written
             .windows(4)
             .any(|w| w == [0xE7, 0x20, 0x81, 0x00])); // DRX_SFDTOC = 129

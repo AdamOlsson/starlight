@@ -1,12 +1,15 @@
 # Antenna-delay calibration
 
 Firmware is flashed. `mobile_node` is on this PC at `/dev/ttyUSB0`;
-`base_station` is powered from another PC. `antenna_delay = 16384` on both.
+`base_station` is powered from another PC. The DW1000 hardware antenna delay is
+fixed at `16384` on both boards, and the calibrated software `antenna_delay`
+is `141` units (for the current 1908 mm setup).
 
 ## 1. Place and measure
 
-Place boards facing each other, 0.5–2 m apart, clear line of sight. Measure
-reference point to reference point in millimetres.
+Place boards facing each other, 0.5–2 m apart, clear line of sight. Keep them
+still and away from your body and metal objects. Measure reference point to
+reference point in millimetres, for example antenna center to antenna center.
 
 ## 2. Capture serial output
 
@@ -35,20 +38,31 @@ Provide:
 1. Measured distance in mm.
 2. `status=ok` lines from `mobile_cal.txt`.
 
-## 4. Calculate
+## 4. Calibration calculation
+
+The DW1000 hardware antenna-delay registers are fixed at the typical value
+`16384`. `RadioConfig::antenna_delay` is the residual software correction in
+DW1000 time units (about `4.69 mm` per unit). The calibrated value is therefore:
 
 ```text
-new_antenna_delay = 16384 + (mean_reported_mm - measured_mm) / 9.383
+antenna_delay = (mean_reported_mm - measured_mm) / 4.69176
 ```
 
-Then:
+Final calibration at `1908 mm`: two stable captures averaged raw `2568.5 mm`,
+so `antenna_delay = 141` units gives a predicted calibrated mean of `1907.0 mm`.
+After reflashing, a 48-sample verification capture averaged `1889.7 mm`
+corrected (measured `1908 mm`, std `20.9 mm`). Earlier setups at `970 mm`
+and `1673 mm` had larger placement/reference variation.
 
-1. Update `antenna_delay` in `BASE_STATION_RADIO` and `MOBILE_NODE_RADIO` in
-   `crates/firmware/src/board.rs`.
+After the new value is computed:
+
+1. Update `antenna_delay` in both `BASE_STATION_RADIO` and `MOBILE_NODE_RADIO`
+   in `crates/firmware/src/board.rs`.
 2. Run `./scripts/verify.sh`.
 3. Reflash `mobile_node` on this PC and `base_station` on its PC.
-4. Recapture and confirm mean distance matches.
-5. Remove the calibration entry from `docs/deferred-work.md` and commit.
+4. Recapture and confirm the mean distance matches.
+5. If the calibration was tracked in `docs/deferred-work.md`, remove the entry
+   and commit.
 
 ## 5. Reflash
 
