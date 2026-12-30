@@ -3,10 +3,12 @@
 UWB ranging and positioning for an ArduPilot drone using ESP32-WROOM +
 DW1000 boards.
 
-The current milestone is a two-board ranging prototype: one `base_station` and
-one `mobile_node` exchange IEEE 802.15.4 frames carrying an asymmetric DS-TWR
-exchange, and the `mobile_node` prints distance measurements over serial. The
-long-term TDoA solver is deferred until enough devices exist.
+The current bench milestone is a two-board ranging prototype: one `base_station`
+and one `mobile_node` exchange IEEE 802.15.4 frames carrying an asymmetric
+DS-TWR exchange, and the `mobile_node` prints distance measurements over
+serial. The positioning direction is now downlink TDoA with wirelessly
+synchronized base stations and passive mobile nodes (ADR 0003); DS-TWR remains
+the bench calibration and ground-truth mode. See `docs/next-steps.md`.
 
 ## Layout
 
@@ -24,7 +26,8 @@ long-term TDoA solver is deferred until enough devices exist.
 
 The project image contains the Rust toolchain, the esp-rs Xtensa toolchain, and
 vendored Cargo dependencies, so builds run offline inside a session. See
-`docs/deferred-work.md` for work that still needs physical hardware.
+`docs/next-steps.md` for the positioning roadmap and `docs/deferred-work.md`
+for blocked work.
 
 Host checks:
 
@@ -80,4 +83,5 @@ visible for comparison.
 - `GLOSSARY.md` — canonical project terms.
 - `docs/adr/` — recorded design decisions.
 - `docs/calibration.md` — step-by-step antenna-delay calibration procedure.
+- `docs/next-steps.md` — ordered plan for downlink TDoA and wireless sync.
 - `docs/deferred-work.md` — work blocked on missing dependencies or hardware.
